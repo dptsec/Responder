@@ -21,10 +21,17 @@ UPnP clients (and Windows network discovery) locate devices by multicasting an
 SSDP M-SEARCH to 239.255.255.250:1900 (IPv4) / [ff02::c]:1900 (IPv6). This
 poisoner answers M-SEARCH with a 200 OK whose LOCATION points at the attacker's
 UPnP device description (http://<attacker>:2869/<uuid>.xml), impersonating a
-device the client was looking for. When the client fetches that description over
-HTTP, Responder's HTTP/NTLM server -- started on TCP 2869 when SSDP is enabled --
-challenges it. This is the classic "evil-ssdp" style coercion toward an
-attacker-controlled HTTP endpoint (phishing page / forced auth).
+device the client was looking for.
+
+This is primarily a redirection / recon primitive, NOT a reliable hash or relay
+source. The LOCATION is fetched anonymously by the client's UPnP service (not the
+logged-in user), so the HTTP server on TCP 2869 does not reliably capture
+NetNTLM hashes, and there is no inbound authentication to relay. Real credential
+capture (the "evil-ssdp" chain) needs a device description whose presentationURL
+hosts a phishing page or a forced-auth resource (a UNC path to the attacker, or a
+401, that yields NetNTLMv2) that a *user* then opens -- which requires user
+interaction and is not built here yet. For automatic NetNTLMv2 capture / relay,
+use the LLMNR/NBT-NS/mDNS poisoners.
 
 NOTIFY ssdp:alive / ssdp:byebye announcements are logged for recon in Analyze
 mode but never answered.

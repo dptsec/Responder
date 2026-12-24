@@ -161,7 +161,7 @@ def create_parser():
         action="store_true",
         dest="SSDP_On_Off",
         default=False,
-        help="Enable SSDP/UPnP poisoning (UDP 1900). Answers M-SEARCH with a UPnP device pointing at an NTLM capture endpoint on TCP 2869.")
+        help="Enable SSDP/UPnP poisoning (UDP 1900). Answers M-SEARCH to redirect UPnP discovery to the attacker (redirect/recon; see README for hash-capture caveats).")
 
     poisoning.add_option('-t', '--ttl',
         action="store",
