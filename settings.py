@@ -30,6 +30,7 @@ class Settings:
 	def __init__(self):
 		self.ResponderPATH = os.path.dirname(__file__)
 		self.Bind_To = '0.0.0.0'
+		self.MaxResponses = 0
 
 	def __str__(self):
 		ret = 'Settings class:\n'
@@ -334,11 +335,19 @@ class Settings:
 		self.DomainName        = self.Domain + '.LOCAL'
 		self.MachineNego       = ''.join([random.choice('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') for i in range(9)]) +'$@'+self.DomainName
 		self.RPCPort           = random.randrange(45000, 49999)
-		# Auto Ignore List
+		# Auto Ignore List & Max Responses per client
 		self.AutoIgnore                       = self.toBool(config.get('Responder Core', 'AutoIgnoreAfterSuccess'))
 		self.CaptureMultipleCredentials       = self.toBool(config.get('Responder Core', 'CaptureMultipleCredentials'))
 		self.CaptureMultipleHashFromSameHost  = self.toBool(config.get('Responder Core', 'CaptureMultipleHashFromSameHost'))
 		self.AutoIgnoreList                   = []
+		try:
+			conf_max_responses = int(config.get('Responder Core', 'MaxResponses').strip())
+		except Exception:
+			conf_max_responses = 0
+		if getattr(options, 'MaxResponses', None) is not None:
+			self.MaxResponses = max(0, int(options.MaxResponses))
+		else:
+			self.MaxResponses = max(0, conf_max_responses)
 
 		# Set up Challenge
 		self.NumChal = config.get('Responder Core', 'Challenge')

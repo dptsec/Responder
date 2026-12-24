@@ -228,6 +228,8 @@ def RespondToThisIP(ClientIp):
         return False
     elif ClientIp in RespondTo or RespondTo == []:
         if ClientIp not in DontRespondTo:
+            if HasReachedMaxResponses(ClientIp):
+                return False
             return True
     return False
 
@@ -259,7 +261,7 @@ def ParseDHCPCode(data, ClientIP,DHCP_DNS):
     OpCode      = data[242:243]
     RequestIP   = data[245:249]
     
-    if DHCPClient.count(MacAddrStr) >= 4:
+    if not getattr(settings.Config, 'MaxResponses', 0) and DHCPClient.count(MacAddrStr) >= 4:
         return "'%s' has been poisoned more than 4 times. Ignoring..." % MacAddrStr
 
     if OpCode == b"\x02" and Respond_To_Requests:  # DHCP Offer
@@ -271,6 +273,9 @@ def ParseDHCPCode(data, ClientIP,DHCP_DNS):
         if IP:
             IPConv = socket.inet_ntoa(IP)
             if RespondToThisIP(IPConv):
+                target_key = IPConv if IPConv != "0.0.0.0" else MacAddrStr
+                if not RecordPoisonedResponse(target_key):
+                    return None
                 IP_Header = IPHead(SrcIP = socket.inet_aton(ROUTERIP).decode('latin-1'), DstIP=IP.decode('latin-1'))
                 Packet = DHCPACK(Tid=PTid.decode('latin-1'), ClientMac=MacAddr.decode('latin-1'), GiveClientIP=IP.decode('latin-1'), ElapsedSec=Seconds.decode('latin-1'))
                 Packet.calculate(DHCP_DNS)
@@ -287,6 +292,11 @@ def ParseDHCPCode(data, ClientIP,DHCP_DNS):
                 
     # DHCP Inform
     elif OpCode == b"\x08":
+        if not RespondToThisIP(CurrentIP):
+            return None
+        target_key = CurrentIP if CurrentIP != "0.0.0.0" else MacAddrStr
+        if not RecordPoisonedResponse(target_key):
+            return None
         IP_Header = IPHead(SrcIP = socket.inet_aton(ROUTERIP).decode('latin-1'), DstIP=socket.inet_aton(CurrentIP).decode('latin-1'))
         Packet = DHCPACK(Tid=PTid.decode('latin-1'), ClientMac=MacAddr.decode('latin-1'), ActualClientIP=socket.inet_aton(CurrentIP).decode('latin-1'),
                                                         GiveClientIP=socket.inet_aton("0.0.0.0").decode('latin-1'),
@@ -310,6 +320,9 @@ def ParseDHCPCode(data, ClientIP,DHCP_DNS):
         if IP:
             IPConv = socket.inet_ntoa(IP)
             if RespondToThisIP(IPConv):
+                target_key = IPConv if IPConv != "0.0.0.0" else MacAddrStr
+                if not RecordPoisonedResponse(target_key):
+                    return None
                 IP_Header = IPHead(SrcIP = socket.inet_aton(ROUTERIP).decode('latin-1'), DstIP=IP.decode('latin-1'))
                 Packet = DHCPACK(Tid=PTid.decode('latin-1'), ClientMac=MacAddr.decode('latin-1'), GiveClientIP=IP.decode('latin-1'), DHCPOpCode="\x02", ElapsedSec=Seconds.decode('latin-1'))
                 Packet.calculate(DHCP_DNS)

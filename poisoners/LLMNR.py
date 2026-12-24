@@ -82,6 +82,8 @@ class LLMNR(BaseRequestHandler):  # LLMNR Server class
 							})
 
 				elif LLMNRType == True:  # Poisoning Mode
+					if not RecordPoisonedResponse(self.client_address[0]):
+						return None
 					#Default:
 					if settings.Config.TTL == None:
 						Buffer1 = LLMNR_Ans(Tid=NetworkRecvBufferPython2or3(data[0:2]), QuestionName=Name, AnswerName=AnswerName)
@@ -103,6 +105,8 @@ class LLMNR(BaseRequestHandler):  # LLMNR Server class
 							})
 
 				elif LLMNRType == 'IPv6' and Have_IPv6:
+					if not RecordPoisonedResponse(self.client_address[0]):
+						return None
 					#Default:
 					if settings.Config.TTL == None:
 						Buffer1 = LLMNR6_Ans(Tid=NetworkRecvBufferPython2or3(data[0:2]), QuestionName=Name, AnswerName=AnswerName)

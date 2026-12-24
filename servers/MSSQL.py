@@ -167,10 +167,16 @@ class MSSQLBrowser(BaseRequestHandler):
 
 		if data:
 			if data[0:1] in (b'\x02', b'\x03'): # CLNT_BCAST_EX / CLNT_UCAST_EX
+				if not RecordPoisonedResponse(self.client_address[0]):
+					return
 				self.send_response(soc, "MSSQLSERVER")
 			elif data[0:1] == b'\x04': # CLNT_UCAST_INST
+				if not RecordPoisonedResponse(self.client_address[0]):
+					return
 				self.send_response(soc, NetworkRecvBufferPython2or3(data[1:].rstrip(b"\x00")))
 			elif data[0:1] == b'\x0F': # CLNT_UCAST_DAC
+				if not RecordPoisonedResponse(self.client_address[0]):
+					return
 				self.send_dac_response(soc)
 
 	def send_response(self, soc, inst):

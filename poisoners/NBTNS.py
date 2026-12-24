@@ -46,6 +46,8 @@ class NBTNS(BaseRequestHandler):
 							'AnalyzeMode': '1',
 							})
 				else:  # Poisoning Mode
+					if not RecordPoisonedResponse(self.client_address[0]):
+						return None
 					if settings.Config.TTL == None:
 						Buffer1 = NBT_Ans()
 					else:

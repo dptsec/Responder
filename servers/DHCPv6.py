@@ -134,13 +134,14 @@ class DHCPv6(BaseRequestHandler):
 			else:
 				return
 			
-			socket_obj.sendto(response, self.client_address)
-			
-			analyze_mode = getattr(settings.Config, 'Analyze', False)
+			analyze_mode = getattr(settings.Config, 'AnalyzeMode', False) or getattr(settings.Config, 'Analyze', False)
 			
 			if analyze_mode:
 				print(color('[Analyze] [DHCPv6] Would send %s to %s' % (response_type, self.client_address[0]), 3, 1))
 			else:
+				if not RecordPoisonedResponse(self.client_address[0]):
+					return
+				socket_obj.sendto(response, self.client_address)
 				attacker_ip = self.get_attacker_ipv6()
 				print(text('[DHCPv6] Sent %s to %s' % (response_type, self.client_address[0])))
 				if msg_type in [DHCPV6_REQUEST, DHCPV6_RENEW, DHCPV6_REBIND, DHCPV6_SOLICIT]:
@@ -153,7 +154,7 @@ class DHCPv6(BaseRequestHandler):
 				traceback.print_exc()
 	
 	def should_poison_client(self):
-		return True
+		return not HasReachedMaxResponses(self.client_address[0])
 	
 	def parse_dhcpv6_options(self, options_data):
 		options = {}
