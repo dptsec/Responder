@@ -155,7 +155,7 @@ def create_parser():
         action="store_true",
         dest="WSD_On_Off",
         default=False,
-        help="Enable WS-Discovery poisoning (UDP 3702). Spoofs ProbeMatch/ResolveMatch and serves an NTLM capture endpoint on TCP 5357.")
+        help="Enable WS-Discovery poisoning (UDP 3702). Spoofs ProbeMatch/ResolveMatch; fake computer in the Network view, device metadata on TCP 5357 (see README for hash-capture caveats).")
 
     poisoning.add_option('--ssdp',
         action="store_true",

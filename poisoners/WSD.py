@@ -25,11 +25,15 @@ device (wsdp:Device pub:Computer), so a fake computer shows up in the victim's
 network and its device-metadata transport address (XAddrs) points back at us.
 
 The XAddrs points at http://<attacker>:5357/<uuid>/ -- the standard WSDAPI
-metadata port. Responder's own HTTP/NTLM server is started on TCP 5357 when WSD
-is enabled, so when the client fetches metadata (WS-Transfer Get) it is
-NTLM-challenged and the NetNTLM hash is captured. The most reliable hash still
-comes when the host actually connects to the advertised computer over SMB, which
-flows through the LLMNR/NBT-NS/mDNS poisoners.
+metadata port -- and Responder's HTTP server is started on TCP 5357 when WSD is
+enabled and NTLM-challenges that fetch. But the WS-Transfer Get is performed
+ANONYMOUSLY by the client's Function Discovery service (not the logged-in user),
+so 5357 does not reliably capture a user's NetNTLM hash and there is no inbound
+auth to relay. WSD's real (interaction-dependent) hash path is the fake
+pub:Computer: it shows in Explorer's Network view, and if a user opens it,
+Explorer connects over SMB -> NetNTLMv2 (relayable) -- resolving that computer
+rides on the LLMNR/NBT-NS/mDNS poisoners. There is no zero-click capture here;
+for automatic NetNTLMv2 use those name poisoners directly.
 
 Disabled by default. Enable with --wsd (or WSD = On in Responder.conf).
 """
