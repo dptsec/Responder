@@ -609,7 +609,7 @@ def BuildAuthMethodNotSupportedResponse(MessageID):
 	# SEQUENCE wrapper
 	complete = b'\x30' + encode_ldap_length(len(ldap_msg)) + ldap_msg
 	
-	return complete
+	return NetworkRecvBufferPython2or3(complete)
 
 def ParseNTLM(data, client, Challenge):
 	"""Parse NTLM authentication"""
