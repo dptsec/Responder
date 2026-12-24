@@ -82,7 +82,7 @@ class LLMNR(BaseRequestHandler):  # LLMNR Server class
 							})
 
 				elif LLMNRType == True:  # Poisoning Mode
-					if not RecordPoisonedResponse(self.client_address[0]):
+					if not RecordPoisonedResponse(self.client_address[0], Name):
 						return None
 					#Default:
 					if settings.Config.TTL == None:
@@ -105,7 +105,7 @@ class LLMNR(BaseRequestHandler):  # LLMNR Server class
 							})
 
 				elif LLMNRType == 'IPv6' and Have_IPv6:
-					if not RecordPoisonedResponse(self.client_address[0]):
+					if not RecordPoisonedResponse(self.client_address[0], Name):
 						return None
 					#Default:
 					if settings.Config.TTL == None:

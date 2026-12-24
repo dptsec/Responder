@@ -102,10 +102,10 @@ class DNS(BaseRequestHandler):
 			)
 			
 			if response:
-				if not RecordPoisonedResponse(self.client_address[0]):
+				if not RecordPoisonedResponse(self.client_address[0], query_name):
 					return
 				socket_obj.sendto(response, self.client_address)
-				
+
 				target_ip = self.get_target_ip(query_type)
 				if target_ip:
 					print(color('[DNS] Poisoned response: %s -> %s' % (
@@ -249,7 +249,7 @@ class DNS(BaseRequestHandler):
 		if not query_name:
 			return False
 
-		if HasReachedMaxResponses(self.client_address[0]):
+		if HasReachedMaxResponses(self.client_address[0], query_name):
 			return False
 		
 		# Domain filtering - only respond to configured domain if set
@@ -751,7 +751,7 @@ class DNSTCP(BaseRequestHandler):
 			)
 			
 			if response:
-				if not RecordPoisonedResponse(self.client_address[0]):
+				if not RecordPoisonedResponse(self.client_address[0], query_name):
 					return
 				# Prefix with length for TCP
 				tcp_response = struct.pack('>H', len(response)) + response
