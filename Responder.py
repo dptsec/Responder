@@ -171,7 +171,7 @@ def create_parser():
         dest="MaxResponses",
         metavar="NUM",
         default=None,
-        help="Max poisoned response bursts per client IP (0 = unlimited).")
+        help="Max poisoned response bursts per client+request pair, e.g. per name resolved (0 = unlimited).")
     
     parser.add_option_group(poisoning)
     

@@ -24,10 +24,10 @@
 
 ## About This Fork
 
-This repository ([`dptsec/Responder`](https://github.com/dptsec/Responder)) is a fork of [`lgandx/Responder`](https://github.com/lgandx/Responder) that adds per-client poisoning limits to reduce network noise/interference and fixes a number of silent Python 3 bugs left over from Responder's Python 2 port.
+This repository ([`dptsec/Responder`](https://github.com/dptsec/Responder)) is a fork of [`lgandx/Responder`](https://github.com/lgandx/Responder) that adds per-request poisoning limits to reduce network noise/interference and fixes a number of silent Python 3 bugs left over from Responder's Python 2 port.
 
 ### New Feature
-- **Per-client poisoning limit (`MaxResponses` / `-m`, `--max-responses`):** Caps how many times Responder will send poisoned answers to any single client IP (`0` = unlimited by default). Unlike `AutoIgnoreAfterSuccess`, this stops repeated interference even when Responder is not listening on the target authentication port or is redirecting traffic elsewhere (`-e`). Simultaneous bursts within 500ms (such as dual `A`/`AAAA` queries or two-step `DHCP`/`DHCPv6` handshakes) count as a single event so `-m 1` still completes a lookup cleanly before ignoring future requests from that host. Enforced across LLMNR, NBT-NS, mDNS, DNS, DHCP, DHCPv6, and MSSQL Browser.
+- **Per-request poisoning limit (`MaxResponses` / `-m`, `--max-responses`):** Caps how many times Responder will poison each *unique request* from a client, instead of capping a client overall (`0` = unlimited by default). A "request" is the specific thing a client asks for — a name it resolves (LLMNR/NBT-NS/mDNS/DNS), an IP it requests (DHCP), or a SQL instance (MSSQL Browser). So `-m 1` answers *each* name a host looks up exactly once, rather than answering only the first name and then going silent on everything else the host asks for. Unlike `AutoIgnoreAfterSuccess`, this stops repeated interference even when Responder is not listening on the target authentication port or is redirecting traffic elsewhere (`-e`). Simultaneous bursts within 500ms (such as dual `A`/`AAAA` queries or two-step `DHCP`/`DHCPv6` handshakes) count as a single event, so `-m 1` still completes a lookup cleanly before ignoring repeats of that request. Enforced across LLMNR, NBT-NS, mDNS, DNS, DHCP, DHCPv6, and MSSQL Browser. (DHCPv6 assigns network config rather than resolving a name, so it has no per-name granularity and is limited per client.)
 
 ### Fixes & Improvements
 - **LDAP / CLDAP Kerberos-to-NTLM downgrade:** Fixed corrupted ASN.1 responses when rejecting Kerberos binds so domain-joined Windows clients cleanly fall back to NTLM instead of dropping the connection.
@@ -845,7 +845,7 @@ sudo python3 Responder.py [options]
 | Option | Description |
 |--------|-------------|
 | `-A, --analyze` | Analyze mode - See NBT-NS, MDNS, LLMNR requests without responding |
-| `-m NUM, --max-responses=NUM` | Max poisoned response bursts per client IP (`0` = unlimited) |
+| `-m NUM, --max-responses=NUM` | Max poisoned response bursts per client+request pair, e.g. per name resolved (`0` = unlimited) |
 | `-w, --wpad` | Start WPAD rogue proxy server (default: Off) |
 | `-F, --ForceWpadAuth` | Force NTLM/Basic authentication on wpad.dat retrieval (old networks)|
 | `-P, --ProxyAuth` | Force NTLM/Basic authentication for proxy (highly effective) |

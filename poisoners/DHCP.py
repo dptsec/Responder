@@ -228,8 +228,6 @@ def RespondToThisIP(ClientIp):
         return False
     elif ClientIp in RespondTo or RespondTo == []:
         if ClientIp not in DontRespondTo:
-            if HasReachedMaxResponses(ClientIp):
-                return False
             return True
     return False
 
@@ -273,8 +271,7 @@ def ParseDHCPCode(data, ClientIP,DHCP_DNS):
         if IP:
             IPConv = socket.inet_ntoa(IP)
             if RespondToThisIP(IPConv):
-                target_key = IPConv if IPConv != "0.0.0.0" else MacAddrStr
-                if not RecordPoisonedResponse(target_key):
+                if not RecordPoisonedResponse(MacAddrStr, IPConv):
                     return None
                 IP_Header = IPHead(SrcIP = socket.inet_aton(ROUTERIP).decode('latin-1'), DstIP=IP.decode('latin-1'))
                 Packet = DHCPACK(Tid=PTid.decode('latin-1'), ClientMac=MacAddr.decode('latin-1'), GiveClientIP=IP.decode('latin-1'), ElapsedSec=Seconds.decode('latin-1'))
@@ -294,8 +291,7 @@ def ParseDHCPCode(data, ClientIP,DHCP_DNS):
     elif OpCode == b"\x08":
         if not RespondToThisIP(CurrentIP):
             return None
-        target_key = CurrentIP if CurrentIP != "0.0.0.0" else MacAddrStr
-        if not RecordPoisonedResponse(target_key):
+        if not RecordPoisonedResponse(MacAddrStr, CurrentIP):
             return None
         IP_Header = IPHead(SrcIP = socket.inet_aton(ROUTERIP).decode('latin-1'), DstIP=socket.inet_aton(CurrentIP).decode('latin-1'))
         Packet = DHCPACK(Tid=PTid.decode('latin-1'), ClientMac=MacAddr.decode('latin-1'), ActualClientIP=socket.inet_aton(CurrentIP).decode('latin-1'),
@@ -320,8 +316,7 @@ def ParseDHCPCode(data, ClientIP,DHCP_DNS):
         if IP:
             IPConv = socket.inet_ntoa(IP)
             if RespondToThisIP(IPConv):
-                target_key = IPConv if IPConv != "0.0.0.0" else MacAddrStr
-                if not RecordPoisonedResponse(target_key):
+                if not RecordPoisonedResponse(MacAddrStr, IPConv):
                     return None
                 IP_Header = IPHead(SrcIP = socket.inet_aton(ROUTERIP).decode('latin-1'), DstIP=IP.decode('latin-1'))
                 Packet = DHCPACK(Tid=PTid.decode('latin-1'), ClientMac=MacAddr.decode('latin-1'), GiveClientIP=IP.decode('latin-1'), DHCPOpCode="\x02", ElapsedSec=Seconds.decode('latin-1'))

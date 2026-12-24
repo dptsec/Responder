@@ -139,7 +139,9 @@ class DHCPv6(BaseRequestHandler):
 			if analyze_mode:
 				print(color('[Analyze] [DHCPv6] Would send %s to %s' % (response_type, self.client_address[0]), 3, 1))
 			else:
-				if not RecordPoisonedResponse(self.client_address[0]):
+				# DHCPv6 config assignment has no per-name request; the whole
+				# exchange is one logical request keyed per client.
+				if not RecordPoisonedResponse(self.client_address[0], 'dhcpv6'):
 					return
 				socket_obj.sendto(response, self.client_address)
 				attacker_ip = self.get_attacker_ipv6()
@@ -154,7 +156,7 @@ class DHCPv6(BaseRequestHandler):
 				traceback.print_exc()
 	
 	def should_poison_client(self):
-		return not HasReachedMaxResponses(self.client_address[0])
+		return not HasReachedMaxResponses(self.client_address[0], 'dhcpv6')
 	
 	def parse_dhcpv6_options(self, options_data):
 		options = {}

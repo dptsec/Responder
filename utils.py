@@ -118,7 +118,11 @@ def IsOnTheSameSubnet(ip, net):
 
 MAX_RESPONSE_BURST_WINDOW = 0.5  # seconds; coalesces simultaneous A/AAAA & retry bursts
 _max_responses_lock = threading.Lock()
-_client_response_tracker = {}  # norm_ip -> [burst_count, burst_start_monotonic, limit_logged]
+# (norm_ip, request) -> [burst_count, burst_start_monotonic, limit_logged]
+# The budget is tracked per (client, request) pair: each distinct thing a client
+# asks for (a resolved name, a requested IP, a SQL instance) gets its own quota,
+# so capping one name never silences a client's other lookups.
+_client_response_tracker = {}
 
 def NormalizeClientIP(ClientIp):
 	if not ClientIp:
@@ -128,12 +132,25 @@ def NormalizeClientIP(ClientIp):
 	ClientIp = ClientIp.split('%')[0]
 	return ClientIp.lower()
 
+def NormalizeRequestKey(Request):
+	# Fold a request identifier (name / IP / instance) into a stable key so that
+	# case or type variations of the same request share one budget.
+	if Request is None:
+		return ''
+	try:
+		return str(Request).strip().lower()
+	except Exception:
+		return ''
+
 def ResetMaxResponses():
 	with _max_responses_lock:
 		_client_response_tracker.clear()
 
-def _log_max_responses_reached(client_ip, max_resp):
-	msg = '[*] Max poisoned responses (%d) reached for client %s, ignoring further requests.' % (max_resp, client_ip)
+def _log_max_responses_reached(client_ip, request, max_resp):
+	if request:
+		msg = '[*] Max poisoned responses (%d) reached for client %s / request %s, ignoring further identical requests.' % (max_resp, client_ip, request)
+	else:
+		msg = '[*] Max poisoned responses (%d) reached for client %s, ignoring further requests.' % (max_resp, client_ip)
 	if hasattr(settings.Config, 'PoisonersLogger'):
 		colored = color(msg, 3, 1)
 	else:
@@ -141,17 +158,18 @@ def _log_max_responses_reached(client_ip, max_resp):
 	if not getattr(settings.Config, 'Quiet_Mode', False):
 		print(colored)
 
-def HasReachedMaxResponses(ClientIp):
+def HasReachedMaxResponses(ClientIp, Request=None):
 	max_resp = getattr(settings.Config, 'MaxResponses', 0)
 	if not max_resp or max_resp <= 0 or getattr(settings.Config, 'AnalyzeMode', False):
 		return False
 	norm_ip = NormalizeClientIP(ClientIp)
 	if not norm_ip or norm_ip.startswith('127.0.0.') or norm_ip == '::1':
 		return False
+	key = (norm_ip, NormalizeRequestKey(Request))
 	now = time.monotonic()
 	should_log = False
 	with _max_responses_lock:
-		entry = _client_response_tracker.get(norm_ip)
+		entry = _client_response_tracker.get(key)
 		if entry is None:
 			return False
 		count, burst_start, notified = entry
@@ -163,22 +181,23 @@ def HasReachedMaxResponses(ClientIp):
 			entry[2] = True
 			should_log = True
 	if should_log:
-		_log_max_responses_reached(norm_ip, max_resp)
+		_log_max_responses_reached(norm_ip, key[1], max_resp)
 	return True
 
-def RecordPoisonedResponse(ClientIp):
+def RecordPoisonedResponse(ClientIp, Request=None):
 	max_resp = getattr(settings.Config, 'MaxResponses', 0)
 	if not max_resp or max_resp <= 0:
 		return True
 	norm_ip = NormalizeClientIP(ClientIp)
 	if not norm_ip:
 		return True
+	key = (norm_ip, NormalizeRequestKey(Request))
 	now = time.monotonic()
 	should_log = False
 	with _max_responses_lock:
-		entry = _client_response_tracker.get(norm_ip)
+		entry = _client_response_tracker.get(key)
 		if entry is None:
-			_client_response_tracker[norm_ip] = [1, now, False]
+			_client_response_tracker[key] = [1, now, False]
 			return True
 		count, burst_start, notified = entry
 		if burst_start is not None and (now - burst_start) <= MAX_RESPONSE_BURST_WINDOW:
@@ -191,7 +210,7 @@ def RecordPoisonedResponse(ClientIp):
 			entry[2] = True
 			should_log = True
 	if should_log:
-		_log_max_responses_reached(norm_ip, max_resp)
+		_log_max_responses_reached(norm_ip, key[1], max_resp)
 	return False
 
 def RespondToThisIP(ClientIp):
@@ -211,8 +230,6 @@ def RespondToThisIP(ClientIp):
 		return False
 	elif ClientIp in settings.Config.RespondTo or settings.Config.RespondTo == []:
 		if ClientIp not in settings.Config.DontRespondTo:
-			if HasReachedMaxResponses(ClientIp):
-				return False
 			return True
 	return False
 
@@ -228,7 +245,10 @@ def RespondToThisName(Name):
 	return False
 
 def RespondToThisHost(ClientIp, Name):
-	return RespondToThisIP(ClientIp) and RespondToThisName(Name)
+	# MaxResponses is enforced per (client, requested name) pair, so the gate
+	# lives here where the name is known rather than in RespondToThisIP().
+	return (RespondToThisIP(ClientIp) and RespondToThisName(Name)
+	        and not HasReachedMaxResponses(ClientIp, Name))
 
 def RespondWithIPAton():
 	if settings.Config.PY2OR3 == "PY2":
@@ -715,7 +735,7 @@ def StartupMessage():
 	print('    %-27s' % "Force Basic Auth" + (enabled if settings.Config.Basic else disabled))
 	print('    %-27s' % "Force LM downgrade" + (enabled if settings.Config.LM_On_Off == True else disabled))
 	print('    %-27s' % "Force ESS downgrade" + (enabled if settings.Config.NOESS_On_Off == True or settings.Config.LM_On_Off == True else disabled))
-	print('    %-27s' % "Max Responses" + (color('[%d per client]' % settings.Config.MaxResponses, 5, 1) if settings.Config.MaxResponses else color('[unlimited]', 5, 1)))
+	print('    %-27s' % "Max Responses" + (color('[%d per request]' % settings.Config.MaxResponses, 5, 1) if settings.Config.MaxResponses else color('[unlimited]', 5, 1)))
 	print('')
 	print(color("[+] ", 2, 1) + "Generic Options:")
 	print('    %-27s' % "Responder NIC" + color('[%s]' % settings.Config.Interface, 5, 1))

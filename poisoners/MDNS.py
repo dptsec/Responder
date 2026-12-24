@@ -74,7 +74,7 @@ class MDNS(BaseRequestHandler):
 						'AnalyzeMode': '1',
 						})
 			elif MDNSType == True:  # Poisoning Mode
-				if not RecordPoisonedResponse(self.client_address[0]):
+				if not RecordPoisonedResponse(self.client_address[0], Request_Name):
 					return None
 				Poisoned_Name = Poisoned_MDNS_Name(data)
 				#Use default:
@@ -94,7 +94,7 @@ class MDNS(BaseRequestHandler):
 						})
 
 			elif MDNSType == 'IPv6' and Have_IPv6:  # Poisoning Mode
-				if not RecordPoisonedResponse(self.client_address[0]):
+				if not RecordPoisonedResponse(self.client_address[0], Request_Name):
 					return None
 				Poisoned_Name = Poisoned_MDNS_Name(data)
 				#Use default:
