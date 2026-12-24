@@ -164,6 +164,14 @@ def create_parser():
         metavar="NAME",
         default=None,
         help="Canonical name in LLMNR answers. (for Kerberos relay over HTTP)")
+
+    poisoning.add_option('-m', '--max-responses',
+        action="store",
+        type="int",
+        dest="MaxResponses",
+        metavar="NUM",
+        default=None,
+        help="Max poisoned response bursts per client IP (0 = unlimited).")
     
     parser.add_option_group(poisoning)
     

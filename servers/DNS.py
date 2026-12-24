@@ -102,6 +102,8 @@ class DNS(BaseRequestHandler):
 			)
 			
 			if response:
+				if not RecordPoisonedResponse(self.client_address[0]):
+					return
 				socket_obj.sendto(response, self.client_address)
 				
 				target_ip = self.get_target_ip(query_type)
@@ -245,6 +247,9 @@ class DNS(BaseRequestHandler):
 		
 		# Don't respond to empty queries
 		if not query_name:
+			return False
+
+		if HasReachedMaxResponses(self.client_address[0]):
 			return False
 		
 		# Domain filtering - only respond to configured domain if set
@@ -746,6 +751,8 @@ class DNSTCP(BaseRequestHandler):
 			)
 			
 			if response:
+				if not RecordPoisonedResponse(self.client_address[0]):
+					return
 				# Prefix with length for TCP
 				tcp_response = struct.pack('>H', len(response)) + response
 				self.request.sendall(tcp_response)
