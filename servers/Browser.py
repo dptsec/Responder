@@ -156,13 +156,13 @@ def BecomeBackup(data,Client):
 	try:
 		DataOffset    = struct.unpack('<H',data[139:141])[0]
 		BrowserPacket = data[82+DataOffset:]
-		ReqType       = RequestType(BrowserPacket[0])
+		ReqType       = RequestType(BrowserPacket[0:1])
 
 		if ReqType == "Become Backup Browser":
 			ServerName = BrowserPacket[1:]
-			Domain     = Decode_Name(data[49:81])
-			Name       = Decode_Name(data[15:47])
-			Role       = NBT_NS_Role(data[45:48])
+			Domain     = Decode_Name(NetworkRecvBufferPython2or3(data[49:81]))
+			Name       = Decode_Name(NetworkRecvBufferPython2or3(data[15:47]))
+			Role       = NBT_NS_Role(NetworkRecvBufferPython2or3(data[45:48]))
 
 			if settings.Config.AnalyzeMode:
 				print(text("[Analyze mode: Browser] Datagram Request from IP: %s hostname: %s via the: %s wants to become a Local Master Browser Backup on this domain: %s."%(Client.replace("::ffff:",""), Name,Role,Domain)))
@@ -198,7 +198,6 @@ class Browser(BaseRequestHandler):
 			if settings.Config.AnalyzeMode:
 				ParseDatagramNBTNames(NetworkRecvBufferPython2or3(request),self.client_address[0])
 				BecomeBackup(request,self.client_address[0])
-			BecomeBackup(request,self.client_address[0])
 
 		except Exception:
 			pass
