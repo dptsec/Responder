@@ -135,12 +135,12 @@ class MSSQL(BaseRequestHandler):
 					break
 				if settings.Config.Verbose:
 					print(text("[MSSQL] Received connection from %s" % self.client_address[0].replace("::ffff:","")))
-				if data[0] == b"\x12" or data[0] == 18:  # Pre-Login Message
+				if data[0:1] == b"\x12":  # Pre-Login Message
 					Buffer = str(MSSQLPreLoginAnswer())
 					self.request.send(NetworkSendBufferPython2or3(Buffer))
 					data = self.request.recv(1024)
 
-				if data[0] == b"\x10" or data[0] == 16:  # NegoSSP
+				if data[0:1] == b"\x10":  # NegoSSP
 					if re.search(b'NTLMSSP',data):
 						Packet = MSSQLNTLMChallengeAnswer(ServerChallenge=NetworkRecvBufferPython2or3(Challenge))
 						Packet.calculate()
@@ -150,7 +150,7 @@ class MSSQL(BaseRequestHandler):
 					else:
 						ParseClearTextSQLPass(data,self.client_address[0])
 
-				if data[0] == b'\x11' or data[0] == 17:  # NegoSSP Auth
+				if data[0:1] == b'\x11':  # NegoSSP Auth
 					ParseSQLHash(data,self.client_address[0],Challenge)
 
 		except:
@@ -166,10 +166,10 @@ class MSSQLBrowser(BaseRequestHandler):
 		data, soc = self.request
 
 		if data:
-			if data[0] in b'\x02\x03': # CLNT_BCAST_EX / CLNT_UCAST_EX
+			if data[0:1] in (b'\x02', b'\x03'): # CLNT_BCAST_EX / CLNT_UCAST_EX
 				self.send_response(soc, "MSSQLSERVER")
 			elif data[0:1] == b'\x04': # CLNT_UCAST_INST
-				self.send_response(soc, data[1:].rstrip(b"\x00"))
+				self.send_response(soc, NetworkRecvBufferPython2or3(data[1:].rstrip(b"\x00")))
 			elif data[0:1] == b'\x0F': # CLNT_UCAST_DAC
 				self.send_dac_response(soc)
 
@@ -183,4 +183,4 @@ class MSSQLBrowser(BaseRequestHandler):
 	def send_dac_response(self, soc):
 		print(text("[MSSQL-BROWSER] Sending poisoned DAC response to %s" % self.client_address[0]))
 
-		soc.sendto(NetworkSendBufferPython2or3(struct.pack("<BHBH", 0x05, 0x06, 0x01, 1433)), self.client_address)
+		soc.sendto(struct.pack("<BHBH", 0x05, 0x06, 0x01, 1433), self.client_address)
