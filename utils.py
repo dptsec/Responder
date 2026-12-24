@@ -221,7 +221,13 @@ def RespondToThisIP(ClientIp):
 	if ClientIp.lower().startswith('::ffff:'):
 		ClientIp = ClientIp[len('::ffff:'):]
 
-	if ClientIp.startswith('127.0.0.'):
+	# Never answer ourselves. Loopback, plus this host's own bound addresses: the
+	# attacker box's own LLMNR/mDNS/SSDP/WSD chatter (e.g. Windows UPnP discovery
+	# multicasting on 1900/3702) would otherwise be poisoned as if it were a victim.
+	SelfIp = ClientIp.split('%')[0]
+	if SelfIp.startswith('127.0.0.') or SelfIp == '::1':
+		return False
+	elif SelfIp == settings.Config.Bind_To or SelfIp == getattr(settings.Config, 'Bind_To6', ''):
 		return False
 	elif settings.Config.AutoIgnore and ClientIp in settings.Config.AutoIgnoreList:
 		print(color('[*]', 3, 1), 'Received request from auto-ignored client %s, not answering.' % ClientIp)
