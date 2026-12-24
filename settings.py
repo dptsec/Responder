@@ -32,6 +32,7 @@ class Settings:
 		self.Bind_To = '0.0.0.0'
 		self.MaxResponses = 0
 		self.WSD_On_Off = False
+		self.SSDP_On_Off = False
 
 	def __str__(self):
 		ret = 'Settings class:\n'
@@ -197,6 +198,13 @@ class Settings:
 		except Exception:
 			conf_wsd = False
 		self.WSD_On_Off = bool(getattr(options, 'WSD_On_Off', False)) or conf_wsd
+		# SSDP / UPnP poisoner: --ssdp forces it on, else honour the optional
+		# 'SSDP' config key (absent in older Responder.conf files -> stays off).
+		try:
+			conf_ssdp = self.toBool(config.get('Responder Core', 'SSDP'))
+		except Exception:
+			conf_ssdp = False
+		self.SSDP_On_Off = bool(getattr(options, 'SSDP_On_Off', False)) or conf_ssdp
 
 		# TTL blacklist. Known to be detected by SOC / XDR
 		TTL_blacklist = [b"\x00\x00\x00\x1e", b"\x00\x00\x00\x78", b"\x00\x00\x00\xa5"]
