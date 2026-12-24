@@ -153,7 +153,7 @@ def ParseLMNTHash(data, client, Challenge):  # Parse SMB NTLMv1/v2
 			'type': 'NTLMv2', 
 			'client': client, 
 			'user': Domain+'\\'+Username, 
-			'hash': NtHash, 
+			'hash': NtHash.decode('latin-1'), 
 			'fullhash': WriteHash,
 		})
 
@@ -166,7 +166,7 @@ def ParseLMNTHash(data, client, Challenge):  # Parse SMB NTLMv1/v2
 			'type': 'NTLMv1', 
 			'client': client, 
 			'user': Domain+'\\'+Username, 
-			'hash': NtHash, 
+			'hash': NtHash.decode('latin-1'), 
 			'fullhash': WriteHash,
 		})
 
@@ -323,7 +323,7 @@ class SMB1(BaseRequestHandler):  # SMB1 & SMB2 Server class, NTLMSSP
 
 				if data[8:10] == b"\x75\x00" and data[4:5] == b"\xff":  # Tree Connect AndX Request
 					ParseShare(data)
-					Header = SMBHeader(cmd="\x75",flag1="\x88", flag2="\x01\xc8", errorcode="\x00\x00\x00\x00", pid=pidcalc(NetworkRecvBufferPython2or3(data)), tid=chr(randrange(256))+chr(randrange(256)), uid=uidcalc(data), mid=midcalc(NetworkRecvBufferPython2or3(data)))
+					Header = SMBHeader(cmd="\x75",flag1="\x88", flag2="\x01\xc8", errorcode="\x00\x00\x00\x00", pid=pidcalc(NetworkRecvBufferPython2or3(data)), tid=chr(randrange(256))+chr(randrange(256)), uid=uidcalc(NetworkRecvBufferPython2or3(data)), mid=midcalc(NetworkRecvBufferPython2or3(data)))
 					Body = SMBTreeData()
 					Body.calculate()
 
