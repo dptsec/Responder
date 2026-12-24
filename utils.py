@@ -367,7 +367,7 @@ def WriteData(outfile, data, user):
 			outf.write(data + '\n')
 		return
 	with open(outfile,"r") as filestr:
-		if re.search(user.encode('hex'), filestr.read().encode('hex')):
+		if re.search(codecs.encode(NetworkSendBufferPython2or3(user), 'hex'), codecs.encode(NetworkSendBufferPython2or3(filestr.read()), 'hex')):
 			return False
 		elif re.search(re.escape("$"), user):
 			return False
