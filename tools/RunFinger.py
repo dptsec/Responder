@@ -201,7 +201,7 @@ def IsDCVuln(t, host):
 #####################
 
 def IsSigningEnabled(data):
-    if data[39:40] == "\x0f":
+    if data[39:40] == b"\x0f":
         return 'True'
     else:
         return 'False'
