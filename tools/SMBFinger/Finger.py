@@ -18,7 +18,10 @@ import re,sys,socket,struct
 import multiprocessing
 from socket import *
 from time import sleep
-from .odict import OrderedDict
+try:
+    from .odict import OrderedDict
+except ImportError:
+    from odict import OrderedDict
 
 __version__ = "0.7"
 
@@ -187,11 +190,13 @@ def OsNameClientVersion(data):
 def GetHostnameAndDomainName(data):
     try:
         data = NetworkRecvBufferPython2or3(data)
-        DomainJoined, Hostname = tuple([e.replace("\x00", "") for e in data[81:].split('\x00\x00\x00')[:2]])
+        parts = [e.replace("\x00", "") for e in data[81:].split('\x00\x00\x00')[:2]]
+        DomainJoined = parts[0] if len(parts) > 0 else ''
+        Hostname = parts[1] if len(parts) > 1 else ''
         #If max length domain name, there won't be a \x00\x00\x00 delineator to split on
         if Hostname == '':
-            DomainJoined = data[81:110].decode('latin-1')
-            Hostname = data[113:].decode('latin-1')
+            DomainJoined = data[81:110].replace("\x00", "")
+            Hostname = data[113:].replace("\x00", "")
         return Hostname, DomainJoined
     except:
         return "Could not get Hostname.", "Could not get Domain joined"
@@ -260,7 +265,7 @@ def SmbFingerSigning(Host):
         n.calculate()
         packet0 = str(h)+str(n)
         buffer0 = longueur(packet0)+packet0
-        s.send(buffer0)
+        s.send(NetworkSendBufferPython2or3(buffer0))
         data = s.recv(2048)
         signing = IsSigningEnabled(data)
         return signing
