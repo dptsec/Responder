@@ -9,6 +9,7 @@
 
 ## Table of Contents
 
+- [About This Fork](#about-this-fork)
 - [Overview](#overview)
 - [What's New](#whats-new)
 - [Installation](#installation)
@@ -18,6 +19,24 @@
 - [Configuration](#configuration)
 - [macOS](#macos)
 - [Troubleshooting](#troubleshooting)
+
+---
+
+## About This Fork
+
+This repository ([`dptsec/Responder`](https://github.com/dptsec/Responder)) is a fork of [`lgandx/Responder`](https://github.com/lgandx/Responder) that adds per-client poisoning limits to reduce network noise/interference and fixes a number of silent Python 3 bugs left over from Responder's Python 2 port.
+
+### New Feature
+- **Per-client poisoning limit (`MaxResponses` / `-m`, `--max-responses`):** Caps how many times Responder will send poisoned answers to any single client IP (`0` = unlimited by default). Unlike `AutoIgnoreAfterSuccess`, this stops repeated interference even when Responder is not listening on the target authentication port or is redirecting traffic elsewhere (`-e`). Simultaneous bursts within 500ms (such as dual `A`/`AAAA` queries or two-step `DHCP`/`DHCPv6` handshakes) count as a single event so `-m 1` still completes a lookup cleanly before ignoring future requests from that host. Enforced across LLMNR, NBT-NS, mDNS, DNS, DHCP, DHCPv6, and MSSQL Browser.
+
+### Fixes & Improvements
+- **LDAP / CLDAP Kerberos-to-NTLM downgrade:** Fixed corrupted ASN.1 responses when rejecting Kerberos binds so domain-joined Windows clients cleanly fall back to NTLM instead of dropping the connection.
+- **Cleartext credential log files:** Fixed `logs/*-ClearText-*.txt` output so captured usernames and passwords are written cleanly as `user:password` instead of Python byte literals (`b'user':b'password'`).
+- **MSSQL Browser discovery (UDP 1434):** Fixed named-instance (`SERVER\INSTANCE`) and Dedicated Admin Connection (DAC) responses that were sending `b'...'` text on the wire, allowing SQL clients targeting named instances to connect as expected.
+- **SMBv1 compatibility & credential capture:** Restored legacy NT4 cleartext credential capture (previously unreachable under Python 3), fixed corrupted `Tree Connect` response headers, and ensured `--lm` mode stores hashes as text in SQLite.
+- **WPAD rogue HTTP proxy (`-w`):** Restored custom HTML/EXE serving, upstream proxy chaining (`-u`), HTTP `30x` redirect pass-through, and verbose `POST` body logging under Python 3.
+- **DHCPv6 passive mode & TTL compatibility:** Prevented DHCPv6 from sending packets while running in Analyze mode (`-A`), and fixed `-t random` crashes on Python 3.8–3.10.
+- **Companion tools (`RunFinger`, `SMBFinger`, `BrowserListener`):** Fixed SMBv1 signing checks always reporting `False`, fixed max-length NetBIOS domain parsing, and updated `Browser.py` and standalone `BrowserListener.py` to run cleanly on Python 3.
 
 ---
 
@@ -826,6 +845,7 @@ sudo python3 Responder.py [options]
 | Option | Description |
 |--------|-------------|
 | `-A, --analyze` | Analyze mode - See NBT-NS, MDNS, LLMNR requests without responding |
+| `-m NUM, --max-responses=NUM` | Max poisoned response bursts per client IP (`0` = unlimited) |
 | `-w, --wpad` | Start WPAD rogue proxy server (default: Off) |
 | `-F, --ForceWpadAuth` | Force NTLM/Basic authentication on wpad.dat retrieval (old networks)|
 | `-P, --ProxyAuth` | Force NTLM/Basic authentication for proxy (highly effective) |
