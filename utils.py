@@ -367,7 +367,7 @@ def WriteData(outfile, data, user):
 			outf.write(data + '\n')
 		return
 	with open(outfile,"r") as filestr:
-		if re.search(user.encode('hex'), filestr.read().encode('hex')):
+		if re.search(codecs.encode(NetworkSendBufferPython2or3(user), 'hex'), codecs.encode(NetworkSendBufferPython2or3(filestr.read()), 'hex')):
 			return False
 		elif re.search(re.escape("$"), user):
 			return False
@@ -453,7 +453,7 @@ def SaveToDb(result):
 		if not count or settings.Config.CaptureMultipleHashFromSameHost:
 			with open(logfile,"a") as outf:
 				if len(result['cleartext']):  # If we obtained cleartext credentials, write them to file
-					outf.write('%s:%s\n' % (result['user'].encode('utf8', 'replace'), result['cleartext'].encode('utf8', 'replace')))
+					outf.write('%s:%s\n' % (result['user'].encode('utf8', 'replace').decode('utf8'), result['cleartext'].encode('utf8', 'replace').decode('utf8')))
 				else:  # Otherwise, write JtR-style hash string to file
 					outf.write(result['fullhash'] + '\n')#.encode('utf8', 'replace') + '\n')
 
