@@ -33,20 +33,20 @@ def InjectData(data, client, req_uri):
 
 	# Serve the .exe if needed
 	if settings.Config.Serve_Always:
-		return RespondWithFile(client, settings.Config.Exe_Filename, settings.Config.Exe_DlName)
+		return NetworkSendBufferPython2or3(RespondWithFile(client, settings.Config.Exe_Filename, settings.Config.Exe_DlName))
 
 	# Serve the .exe if needed and client requested a .exe
 	if settings.Config.Serve_Exe == True and req_uri.endswith('.exe'):
-		return RespondWithFile(client, settings.Config.Exe_Filename, os.path.basename(req_uri))
+		return NetworkSendBufferPython2or3(RespondWithFile(client, settings.Config.Exe_Filename, os.path.basename(req_uri)))
 
 	if len(data.split(b'\r\n\r\n')) > 1:
 		try:
-			Headers, Content = data.split(b'\r\n\r\n')
+			Headers, Content = data.split(b'\r\n\r\n', 1)
 		except:
 			return data
 
-		RedirectCodes = ['HTTP/1.1 300', 'HTTP/1.1 301', 'HTTP/1.1 302', 'HTTP/1.1 303', 'HTTP/1.1 304', 'HTTP/1.1 305', 'HTTP/1.1 306', 'HTTP/1.1 307']
-		if set(RedirectCodes) & set(Headers):
+		RedirectCodes = [b'HTTP/1.1 300', b'HTTP/1.1 301', b'HTTP/1.1 302', b'HTTP/1.1 303', b'HTTP/1.1 304', b'HTTP/1.1 305', b'HTTP/1.1 306', b'HTTP/1.1 307']
+		if any(Headers.startswith(code) for code in RedirectCodes):
 			return data
 
 		Len = b''.join(re.findall(b'(?<=Content-Length: )[^\r\n]*', Headers))
@@ -56,7 +56,7 @@ def InjectData(data, client, req_uri):
 
 		if b'content-type: text/html' in Headers.lower():
 			if settings.Config.Serve_Html:  # Serve the custom HTML if needed
-				return RespondWithFile(client, settings.Config.Html_Filename)
+				return NetworkSendBufferPython2or3(RespondWithFile(client, settings.Config.Html_Filename))
 
 
 			HasBody = re.findall(b'(<body[^>]*>)', Content, re.IGNORECASE)
@@ -100,6 +100,7 @@ class ProxySock:
 		self.host, self.port = address
 	   
 		# Try to connect to the proxy 
+		msg = "getaddrinfo returned an empty list"
 		for (family, socktype, proto, canonname, sockaddr) in socket.getaddrinfo(
 			self.proxy_host, 
 			self.proxy_port,
@@ -118,9 +119,9 @@ class ProxySock:
 			raise socket.error(msg)
 		
 		# Ask him to create a tunnel connection to the target host/port
-		self.socket.send(
+		self.socket.send(NetworkSendBufferPython2or3(
 				("CONNECT %s:%d HTTP/1.1\r\n" + 
-				"Host: %s:%d\r\n\r\n") % (self.host, self.port, self.host, self.port))
+				"Host: %s:%d\r\n\r\n") % (self.host, self.port, self.host, self.port)))
 
 		# Get the response
 		resp = self.socket.recv(4096)
@@ -129,8 +130,8 @@ class ProxySock:
 		parts = resp.split()
 		
 		# Not 200 ?
-		if parts[1] != "200":
-			print(color("[!] Error response from upstream proxy: %s" % resp, 1))
+		if len(parts) < 2 or parts[1] != b"200":
+			print(color("[!] Error response from upstream proxy: %s" % resp.decode('latin-1', errors='replace'), 1))
 			pass
 
 	# Wrap all methods of inner socket, without any change
@@ -221,8 +222,8 @@ class HTTP_Proxy(BaseHTTPServer.BaseHTTPRequestHandler):
 		try: soc.connect(host_port)
 		except socket.error as arg:
 			try: msg = arg[1]
-			except: msg = arg
-			self.send_error(404, msg)
+			except: msg = str(arg)
+			self.send_error(404, str(msg))
 			return 0
 		return 1
 
@@ -335,8 +336,8 @@ class HTTP_Proxy(BaseHTTPServer.BaseHTTPRequestHandler):
 						try:
 							data = i.recv(4096)
 
-							if self.command == b'POST' and settings.Config.Verbose:
-								print(text("[PROXY] POST Data     : %s" % data))
+							if self.command == 'POST' and settings.Config.Verbose:
+								print(text("[PROXY] POST Data     : %s" % NetworkRecvBufferPython2or3(data)))
 						except:
 							pass
 					if data:
