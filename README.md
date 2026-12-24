@@ -26,7 +26,8 @@
 
 This repository ([`dptsec/Responder`](https://github.com/dptsec/Responder)) is a fork of [`lgandx/Responder`](https://github.com/lgandx/Responder) that adds per-request poisoning limits to reduce network noise/interference and fixes a number of silent Python 3 bugs left over from Responder's Python 2 port.
 
-### New Feature
+### New Features
+- **WS-Discovery poisoner (`--wsd`, UDP 3702):** Poisons Windows "Function Discovery" — the WS-Discovery protocol behind Explorer's *Network* view and network device/printer discovery. Responder answers multicast `Probe`/`Resolve` messages (IPv4 `239.255.255.250`, IPv6 `[ff02::c]`) with spoofed `ProbeMatch`/`ResolveMatch` SOAP, advertising the attacker as a device (`wsdp:Device pub:Computer`) whose metadata transport address (`XAddrs`) points at `http://<responder>:5357/`. When WSD is enabled, Responder also serves its HTTP/NTLM capture server on TCP 5357, so a client fetching device metadata (WS-Transfer `Get`) is NTLM-challenged; the most reliable NetNTLM hash still comes when the host connects to the advertised computer over SMB (via the existing LLMNR/NBT-NS/mDNS poisoners). Disabled by default (opt-in with `--wsd`, or `WSD = On` in `Responder.conf`); honors `RespondTo`/`DontRespondTo`, Analyze mode, and the per-request `MaxResponses` limit. `Hello`/`Bye` announcements are logged for recon but never answered.
 - **Per-request poisoning limit (`MaxResponses` / `-m`, `--max-responses`):** Caps how many times Responder will poison each *unique request* from a client, instead of capping a client overall (`0` = unlimited by default). A "request" is the specific thing a client asks for — a name it resolves (LLMNR/NBT-NS/mDNS/DNS), an IP it requests (DHCP), or a SQL instance (MSSQL Browser). So `-m 1` answers *each* name a host looks up exactly once, rather than answering only the first name and then going silent on everything else the host asks for. Unlike `AutoIgnoreAfterSuccess`, this stops repeated interference even when Responder is not listening on the target authentication port or is redirecting traffic elsewhere (`-e`). Simultaneous bursts within 500ms (such as dual `A`/`AAAA` queries or two-step `DHCP`/`DHCPv6` handshakes) count as a single event, so `-m 1` still completes a lookup cleanly before ignoring repeats of that request. Enforced across LLMNR, NBT-NS, mDNS, DNS, DHCP, DHCPv6, and MSSQL Browser. (DHCPv6 assigns network config rather than resolving a name, so it has no per-name granularity and is limited per client.)
 
 ### Fixes & Improvements
@@ -846,6 +847,7 @@ sudo python3 Responder.py [options]
 |--------|-------------|
 | `-A, --analyze` | Analyze mode - See NBT-NS, MDNS, LLMNR requests without responding |
 | `-m NUM, --max-responses=NUM` | Max poisoned response bursts per client+request pair, e.g. per name resolved (`0` = unlimited) |
+| `--wsd` | Enable WS-Discovery poisoning (UDP 3702) + NTLM capture on TCP 5357 (default: Off) |
 | `-w, --wpad` | Start WPAD rogue proxy server (default: Off) |
 | `-F, --ForceWpadAuth` | Force NTLM/Basic authentication on wpad.dat retrieval (old networks)|
 | `-P, --ProxyAuth` | Force NTLM/Basic authentication for proxy (highly effective) |

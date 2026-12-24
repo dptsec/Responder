@@ -31,6 +31,7 @@ class Settings:
 		self.ResponderPATH = os.path.dirname(__file__)
 		self.Bind_To = '0.0.0.0'
 		self.MaxResponses = 0
+		self.WSD_On_Off = False
 
 	def __str__(self):
 		ret = 'Settings class:\n'
@@ -189,6 +190,13 @@ class Settings:
 		self.ErrorCode          = options.ErrorCode
 		self.RDNSS_On_Off = options.RDNSS_On_Off
 		self.DNSSL_Domain = options.DNSSL_Domain
+		# WS-Discovery poisoner: --wsd forces it on, else honour the optional
+		# 'WSD' config key (absent in older Responder.conf files -> stays off).
+		try:
+			conf_wsd = self.toBool(config.get('Responder Core', 'WSD'))
+		except Exception:
+			conf_wsd = False
+		self.WSD_On_Off = bool(getattr(options, 'WSD_On_Off', False)) or conf_wsd
 
 		# TTL blacklist. Known to be detected by SOC / XDR
 		TTL_blacklist = [b"\x00\x00\x00\x1e", b"\x00\x00\x00\x78", b"\x00\x00\x00\xa5"]
