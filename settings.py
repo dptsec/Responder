@@ -200,7 +200,7 @@ class Settings:
 			TTL = bytes.fromhex("000000"+format(random.randint(10,90),'x'))
 			if TTL in TTL_blacklist:
 				TTL = int.from_bytes(TTL, "big")+1
-				TTL = int.to_bytes(TTL, 4)
+				TTL = int.to_bytes(TTL, 4, "big")
 			self.TTL = TTL.decode('utf-8')
 		else:
 			self.TTL = bytes.fromhex("000000"+options.TTL).decode('utf-8')
