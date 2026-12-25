@@ -71,8 +71,10 @@ def PacketSequence(data, client, Challenge):
 			GrabHost(data)
 			#Buffer = IIS_Auth_Granted(Payload=settings.Config.HtmlToInject) #While at it, grab some SMB hashes...
 			#Buffer.calculate()
-			#Return a TCP RST, so the client uses direct connection and avoids disruption.
-			return RST
+			# Hash captured above. Return nothing; handle() then closes the socket
+			# and ThreadingTCPServerAuth's SO_LINGER(1,0) turns that close into a
+			# TCP RST, so the client falls back to a direct connection.
+			return False
 		else:
                		return IIS_Auth_Granted(Payload=settings.Config.HtmlToInject)# Didn't work? no worry, let's grab hashes via SMB...
 
@@ -136,7 +138,11 @@ class Proxy_Auth(BaseRequestHandler):
 
 				else:
 					Buffer = PacketSequence(data,self.client_address[0], Challenge)
-					self.request.send(NetworkSendBufferPython2or3(Buffer))
+					# A falsy return (e.g. after a captured hash) means "send
+					# nothing"; without this guard NetworkSendBufferPython2or3(False)
+					# would put the literal bytes b'False' on the wire.
+					if Buffer:
+						self.request.send(NetworkSendBufferPython2or3(Buffer))
 
 		except:
 			pass

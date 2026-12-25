@@ -118,8 +118,10 @@ class IMAP(BaseRequestHandler):
 					# Continue handling commands over TLS
 					continue
 				
-				# Handle LOGIN command
-				if b'LOGIN' in data.upper():
+				# Handle LOGIN command. Guard against AUTHENTICATE LOGIN, whose
+				# "LOGIN" substring would otherwise match here and send the SASL
+				# flow to handle_login() (making handle_authenticate_login dead).
+				if b'LOGIN' in data.upper() and b'AUTHENTICATE' not in data.upper():
 					success = self.handle_login(data)
 					if success:
 						break

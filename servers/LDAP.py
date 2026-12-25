@@ -987,7 +987,10 @@ class CLDAP(BaseRequestHandler):
 			
 			for x in range(1):
 				Buffer = ParseCLDAPPacket(data, self.client_address[0], Challenge)
-				if Buffer:
+				# ParseCLDAPPacket returns the 'CLOSE_CONNECTION' sentinel after a
+				# simple-bind / NTLM capture (as the TCP LDAP handler checks); don't
+				# put those literal bytes on the wire.
+				if Buffer and Buffer != 'CLOSE_CONNECTION':
 					soc.sendto(NetworkSendBufferPython2or3(Buffer), self.client_address)
 				data, soc = self.request
 		except:

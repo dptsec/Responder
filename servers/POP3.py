@@ -254,8 +254,21 @@ class POP3(BaseRequestHandler):
 	def handle_ntlm_auth(self, data):
 		"""Handle NTLM authentication"""
 		try:
+			# `data` is the "AUTH NTLM [<base64 Type1>]" command line, not decoded
+			# NTLMSSP bytes. Fetch the Type1 message first: either it was sent
+			# inline, or we send a "+" continuation and read the client's reply.
+			parts = data.strip().split(b' ')
+			if len(parts) >= 3:
+				nego_b64 = parts[2]
+			else:
+				self.send_continue()
+				nego_b64 = self.request.recv(2048).strip()
+			try:
+				nego = base64.b64decode(nego_b64) if nego_b64 and nego_b64 != b'*' else b''
+			except Exception:
+				nego = b''
 			# Check for NTLMSSP NEGOTIATE
-			if b'NTLMSSP\x00\x01' in data:
+			if nego[0:9] == b'NTLMSSP\x00\x01':
 				# Generate NTLM challenge
 				challenge = RandomChallenge()
 				
@@ -380,7 +393,9 @@ class POP3(BaseRequestHandler):
 			
 			# Handle AUTH command
 			if data[0:4].upper() == b'AUTH':
-				mechanism = data[5:].strip().upper()
+				# Only the mechanism token: "AUTH PLAIN <base64>" (SASL-IR) must
+				# still dispatch as PLAIN, so split off any inline initial response.
+				mechanism = data[5:].strip().split(b' ')[0].upper()
 				
 				if mechanism == b'PLAIN':
 					self.handle_auth_plain(data)

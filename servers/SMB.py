@@ -42,7 +42,7 @@ def Is_LMNT_Anonymous(data):
 #Function used to know which dialect number to return for NT LM 0.12
 def Parse_Nego_Dialect(data):
 	Dialect = tuple([e.replace('\x00','') for e in data[40:].split('\x02')[:10]])
-	for i in range(0, 16):
+	for i in range(0, len(Dialect)):
 		if Dialect[i] == 'NT LM 0.12':
 			return chr(i) + '\x00'
 
@@ -240,7 +240,7 @@ class SMB1(BaseRequestHandler):  # SMB1 & SMB2 Server class, NTLMSSP
 					self.request.send(NetworkSendBufferPython2or3(buffer1))
 					data = self.request.recv(1024)
                                 ## Session Setup 3 answer SMBv2.
-				if data[16:18] == b'\x01\x00' and GrabMessageID(data)[0:1] == b'\x02' or GrabMessageID(data)[0:1] == b'\x03' and data[4:5] == b'\xfe':
+				if data[4:5] == b'\xfe' and data[16:18] == b'\x01\x00' and GrabMessageID(data)[0:1] in (b'\x02', b'\x03'):
 					ParseSMBHash(data, self.client_address[0], Challenge)
 					if settings.Config.ErrorCode:
 						ntstatus="\x6d\x00\x00\xc0"
