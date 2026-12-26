@@ -74,6 +74,17 @@ class MDNS(BaseRequestHandler):
 						'AnalyzeMode': '1',
 						})
 			elif MDNSType == True:  # Poisoning Mode
+				# Decline mDNS uniqueness probes. RFC 6762 §8.1 probes query type
+				# ANY (0x00ff) for the host's/service's OWN name while it registers;
+				# Parse_IPV6_Addr folds ANY into this "answer with an A record"
+				# path, so Responder would poison the probe. The device then sees a
+				# name conflict, renames (§9: "name-2" / "name (2)") and re-probes
+				# -- an endless rename loop with zero capture value, since the host
+				# is registering its own name, not resolving one to connect out.
+				# Genuine A (0x0001) / AAAA resolutions, which do lead to SMB/HTTP
+				# auth, are unaffected.
+				if data[len(data)-4:] == b'\x00\xff\x00\x01':
+					return None
 				if not RecordPoisonedResponse(self.client_address[0], Request_Name):
 					return None
 				Poisoned_Name = Poisoned_MDNS_Name(data)
