@@ -63,7 +63,7 @@ def readVariableByteInteger(data, offset):
 		encodedByte = data[offset]
 		offset += 1
 
-		value = (encodedByte & 127) * multiplier
+		value += (encodedByte & 127) * multiplier
 
 		if (multiplier > 128 * 128 * 128):
 			return None

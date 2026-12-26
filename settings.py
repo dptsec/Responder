@@ -214,7 +214,7 @@ class Settings:
 			
 		# Random TTL
 		elif options.TTL.upper() == "RANDOM":
-			TTL = bytes.fromhex("000000"+format(random.randint(10,90),'x'))
+			TTL = bytes.fromhex("000000"+format(random.randint(10,90),'02x'))
 			if TTL in TTL_blacklist:
 				TTL = int.from_bytes(TTL, "big")+1
 				TTL = int.to_bytes(TTL, 4, "big")
@@ -238,6 +238,11 @@ class Settings:
 		if self.Interface == "ALL":
 			if self.OURIP != None and utils.IsIPv6IP(self.OURIP):
 				self.IP_Pton6   = socket.inet_pton(socket.AF_INET6, self.OURIP)
+			else:
+				# -I ALL without an IPv6 -i: fall back to Bind_To6 (":"-> "::")
+				# so IP_Pton6 is always defined. Otherwise RespondWithIPPton()
+				# raises AttributeError the first time an AAAA answer is built.
+				self.IP_Pton6   = socket.inet_pton(socket.AF_INET6, self.Bind_To6)
 		else:
 			self.IP_Pton6   = socket.inet_pton(socket.AF_INET6, self.Bind_To6)
 		

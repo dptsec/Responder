@@ -160,25 +160,33 @@ class MSSQL(BaseRequestHandler):
 # See "[MC-SQLR]: SQL Server Resolution Protocol": https://msdn.microsoft.com/en-us/library/cc219703.aspx
 class MSSQLBrowser(BaseRequestHandler):
 	def handle(self):
-		if settings.Config.Verbose:
-			print(text("[MSSQL-BROWSER] Received request from %s" % self.client_address[0]))
+		# Wrapped in try/except like every other handler: send_response packs the
+		# response length as a 16-bit field, so without this an oversized client
+		# instance name would raise struct.error straight out to handle_error.
+		try:
+			if settings.Config.Verbose:
+				print(text("[MSSQL-BROWSER] Received request from %s" % self.client_address[0]))
 
-		data, soc = self.request
+			data, soc = self.request
 
-		if data:
-			if data[0:1] in (b'\x02', b'\x03'): # CLNT_BCAST_EX / CLNT_UCAST_EX
-				if not RecordPoisonedResponse(self.client_address[0], "MSSQLSERVER"):
-					return
-				self.send_response(soc, "MSSQLSERVER")
-			elif data[0:1] == b'\x04': # CLNT_UCAST_INST
-				inst = NetworkRecvBufferPython2or3(data[1:].rstrip(b"\x00"))
-				if not RecordPoisonedResponse(self.client_address[0], inst):
-					return
-				self.send_response(soc, inst)
-			elif data[0:1] == b'\x0F': # CLNT_UCAST_DAC
-				if not RecordPoisonedResponse(self.client_address[0], "DAC"):
-					return
-				self.send_dac_response(soc)
+			if data:
+				if data[0:1] in (b'\x02', b'\x03'): # CLNT_BCAST_EX / CLNT_UCAST_EX
+					if not RecordPoisonedResponse(self.client_address[0], "MSSQLSERVER"):
+						return
+					self.send_response(soc, "MSSQLSERVER")
+				elif data[0:1] == b'\x04': # CLNT_UCAST_INST
+					# Cap the echoed instance name; real ones are <=16 chars and the
+					# response length is a 16-bit field.
+					inst = NetworkRecvBufferPython2or3(data[1:].rstrip(b"\x00"))[:255]
+					if not RecordPoisonedResponse(self.client_address[0], inst):
+						return
+					self.send_response(soc, inst)
+				elif data[0:1] == b'\x0F': # CLNT_UCAST_DAC
+					if not RecordPoisonedResponse(self.client_address[0], "DAC"):
+						return
+					self.send_dac_response(soc)
+		except:
+			pass
 
 	def send_response(self, soc, inst):
 		print(text("[MSSQL-BROWSER] Sending poisoned response to %s" % self.client_address[0]))

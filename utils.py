@@ -142,10 +142,6 @@ def NormalizeRequestKey(Request):
 	except Exception:
 		return ''
 
-def ResetMaxResponses():
-	with _max_responses_lock:
-		_client_response_tracker.clear()
-
 def _log_max_responses_reached(client_ip, request, max_resp):
 	if request:
 		msg = '[*] Max poisoned responses (%d) reached for client %s / request %s, ignoring further identical requests.' % (max_resp, client_ip, request)
