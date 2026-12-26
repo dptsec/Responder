@@ -122,8 +122,9 @@ _max_responses_lock = threading.Lock()
 # The budget is tracked per (client, request) pair: each distinct thing a client
 # asks for (a resolved name, a requested IP, a SQL instance) gets its own quota,
 # so capping one name never silences a client's other lookups. A trailing
-# "-<n>" suffix is folded into the base name (see NormalizeRequestKey) so a
-# "name-2, name-3, ..." retry storm shares one quota rather than escaping the cap.
+# conflict counter -- "-<n>" on a hostname or " (<n>)" on a DNS-SD instance --
+# is folded into the base name (see NormalizeRequestKey) so a "name-2, name-3,
+# ..." / "name (2), name (3), ..." rename storm shares one quota.
 _client_response_tracker = {}
 
 def NormalizeClientIP(ClientIp):
@@ -143,12 +144,23 @@ def NormalizeRequestKey(Request):
 		key = str(Request).strip().lower()
 	except Exception:
 		return ''
-	# Collapse a trailing "-<n>" conflict/retry suffix so a client walking
-	# HP95EC78, HP95EC78-2, HP95EC78-3 ... (printer discovery / Windows
-	# duplicate-name resolution) shares ONE MaxResponses budget instead of
-	# minting a fresh key per query and escaping the cap. Only the budget key is
-	# folded; the poisoned answer still uses the name exactly as asked. Keep the
-	# original if stripping would leave nothing (e.g. a bare "-5").
+	# Collapse a trailing conflict/retry counter so a runaway client shares ONE
+	# MaxResponses budget instead of minting a fresh key per query and escaping
+	# the cap. Two forms, both sitting at the end of the first label:
+	#   - DNS-SD service-instance conflicts (RFC 6762 §9) rename with " (n)",
+	#     e.g. "Ideum-PC-25045 (2)._display..." -> "(3)" -> ... in an mDNS probe
+	#     loop. Fold the " (n)" on the first label, before the service labels.
+	#   - Hostname duplicate-name resolution (LLMNR/NBT-NS) renames with "-n",
+	#     e.g. HP95EC78, HP95EC78-2, HP95EC78-3 ... Fold "-n" only when it ends
+	#     the whole bare name, so real FQDNs like web-1.corp.local keep distinct
+	#     budgets (their -n is a label, not a conflict counter).
+	# Only the budget key is folded; the poisoned answer still uses the name
+	# exactly as asked. Keep the original if a strip would leave nothing.
+	first, sep, rest = key.partition('.')
+	folded = re.sub(r'\s*\(\d+\)$', '', first)
+	if folded:
+		first = folded
+	key = first + sep + rest
 	base = re.sub(r'-\d+$', '', key)
 	return base if base else key
 
