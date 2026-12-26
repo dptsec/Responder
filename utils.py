@@ -121,7 +121,9 @@ _max_responses_lock = threading.Lock()
 # (norm_ip, request) -> [burst_count, burst_start_monotonic, limit_logged]
 # The budget is tracked per (client, request) pair: each distinct thing a client
 # asks for (a resolved name, a requested IP, a SQL instance) gets its own quota,
-# so capping one name never silences a client's other lookups.
+# so capping one name never silences a client's other lookups. A trailing
+# "-<n>" suffix is folded into the base name (see NormalizeRequestKey) so a
+# "name-2, name-3, ..." retry storm shares one quota rather than escaping the cap.
 _client_response_tracker = {}
 
 def NormalizeClientIP(ClientIp):
@@ -138,13 +140,21 @@ def NormalizeRequestKey(Request):
 	if Request is None:
 		return ''
 	try:
-		return str(Request).strip().lower()
+		key = str(Request).strip().lower()
 	except Exception:
 		return ''
+	# Collapse a trailing "-<n>" conflict/retry suffix so a client walking
+	# HP95EC78, HP95EC78-2, HP95EC78-3 ... (printer discovery / Windows
+	# duplicate-name resolution) shares ONE MaxResponses budget instead of
+	# minting a fresh key per query and escaping the cap. Only the budget key is
+	# folded; the poisoned answer still uses the name exactly as asked. Keep the
+	# original if stripping would leave nothing (e.g. a bare "-5").
+	base = re.sub(r'-\d+$', '', key)
+	return base if base else key
 
 def _log_max_responses_reached(client_ip, request, max_resp):
 	if request:
-		msg = '[*] Max poisoned responses (%d) reached for client %s / request %s, ignoring further identical requests.' % (max_resp, client_ip, request)
+		msg = '[*] Max poisoned responses (%d) reached for client %s / request %s, ignoring further requests for this name.' % (max_resp, client_ip, request)
 	else:
 		msg = '[*] Max poisoned responses (%d) reached for client %s, ignoring further requests.' % (max_resp, client_ip)
 	if hasattr(settings.Config, 'PoisonersLogger'):
